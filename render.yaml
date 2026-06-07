@@ -14,4 +14,4 @@ services:
       # AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET_NAME, AWS_REGION
       # IG_USER_ID, IG_ACCESS_TOKEN
       # GITHUB_PAT, GITHUB_REPO, GITHUB_BRANCH
-      # CORS_ORIGIN  (comma-separated extra frontend origins, if needed)
+      # FRONTEND_URL or CORS_ORIGINS (comma-separated frontend origins, if needed)

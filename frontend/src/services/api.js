@@ -1,8 +1,15 @@
 import axios from "axios";
 
-// Vite exposes env vars via import.meta.env (not process.env).
-// Set VITE_API_URL in frontend/.env or leave blank to use localhost:8000.
-const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+const API_PORT = "8000";
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+const fallbackHost = ["localhost", "127.0.0.1"].includes(window.location.hostname)
+  ? "localhost"
+  : window.location.hostname;
+
+export const API_BASE =
+  configuredApiUrl || `${window.location.protocol}//${fallbackHost}:${API_PORT}`;
+
+console.log("[API] Backend ->", API_BASE);
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -13,7 +20,7 @@ export const getAutomationStatus = async () => {
   return data;
 };
 
-// Returns { job_id, status } — backend queues the pipeline and returns immediately
+// Returns { job_id, status } - backend queues the pipeline and returns immediately.
 export const startAutomation = async () => {
   const { data } = await api.post("/automation/start");
   return data;
@@ -60,10 +67,10 @@ export const updateSettings = async (payload) => {
   return data;
 };
 
-// Poll a running job for live logs and final status
+// Poll a running job for live logs and final status.
 export const getJobStatus = async (jobId) => {
   const { data } = await api.get(`/jobs/${jobId}`);
-  return data; // { id, status, logs, result }
+  return data;
 };
 
 /**
@@ -73,7 +80,64 @@ export const getJobStatus = async (jobId) => {
 export const getVideoUrl = (jobId) => `${API_BASE}/jobs/${jobId}/video`;
 
 /**
+ * Download a video file that works on iOS Safari.
+ *
+ * iOS Safari ignores the `download` attribute on cross-origin links.
+ * Fetch the file as a Blob, create a same-origin blob URL, then click a
+ * temporary download link pointed at that blob URL.
+ *
+ * @param {string} url - Full URL of the video to download
+ * @param {string} filename - Suggested filename, e.g. "reel_20260501.mp4"
+ * @param {function} [onProgress] - Optional (loaded, total) callback
+ */
+export async function blobDownload(url, filename, onProgress) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
+
+  const contentLength = response.headers.get("content-length");
+  const total = contentLength ? parseInt(contentLength, 10) : 0;
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.length;
+    if (onProgress && total) onProgress(loaded, total);
+  }
+
+  const blob = new Blob(chunks, { type: "video/mp4" });
+  const blobUrl = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+}
+
+/**
  * Returns the download URL for a completed reel.
  * Use this as the `href` of an <a download> element.
  */
 export const getDownloadUrl = (jobId) => `${API_BASE}/jobs/${jobId}/download`;
+
+/**
+ * Fetch the last 5 completed reels from persistent history.
+ * Returns { reels: [...] } and never throws.
+ */
+export const getReelHistory = async () => {
+  try {
+    const { data } = await api.get("/reels/history");
+    return data?.reels ?? [];
+  } catch {
+    return [];
+  }
+};

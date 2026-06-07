@@ -59,9 +59,38 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Reel Automation Dashboard API — Local", lifespan=lifespan)
 
 # ── CORS — allow local Vite dev server ───────────────────────────────────────
+def _get_cors_origins() -> list[str]:
+    cors_origins = (
+        os.getenv("CORS_ORIGINS", "").strip()
+        or os.getenv("CORS_ORIGIN", "").strip()
+    )
+    frontend_url = os.getenv("FRONTEND_URL", "").strip()
+
+    if cors_origins:
+        origins = [origin.strip() for origin in cors_origins.split(",") if origin.strip()]
+        if "*" in origins:
+            return ["*"]
+        if frontend_url and frontend_url not in origins:
+            origins.append(frontend_url)
+        origins.extend([
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ])
+        return sorted(set(origins))
+
+    if frontend_url:
+        return sorted({
+            frontend_url,
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        })
+
+    return ["*"]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_get_cors_origins(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
