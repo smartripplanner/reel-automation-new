@@ -59,7 +59,7 @@ def generate_reel_route(
     """
     clean_topic = req.topic.strip()
     job_id = job_service.create_job(topic=clean_topic)
-    log_message(db, f"Reel queued — topic: {clean_topic!r or '(auto)'} | job_id={job_id}")
+    log_message(db, f"Reel queued — topic: {clean_topic or '(auto)'} | job_id={job_id}")
     logger.info(f"[Generate] job_id={job_id} topic={clean_topic!r}")
     # Pass topic only when non-empty; worker falls back to settings.niche otherwise
     pid = spawn_worker(job_id, topic=clean_topic)
